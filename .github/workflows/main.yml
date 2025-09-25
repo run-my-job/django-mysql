@@ -1,12 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches:
-    - main
-    tags:
-    - '**'
-  pull_request:
+on: push
 
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
@@ -15,24 +9,24 @@ concurrency:
 jobs:
   tests:
     name: ${{ matrix.database }} Python ${{ matrix.python-version }}
-    runs-on: ubuntu-24.04
+    runs-on: puzl-ubuntu-24.04
 
     strategy:
       fail-fast: false
       matrix:
         python-version:
-        - '3.9'
-        - '3.10'
-        - '3.11'
-        - '3.12'
-        - '3.13'
+          - '3.9'
+          - '3.10'
+          - '3.11'
+          - '3.12'
+          - '3.13'
         database:
-        - mysql:8.0
-        - mysql:9.0
-        - mariadb:10.5
-        - mariadb:10.6
-        - mariadb:10.11
-        - mariadb:11.4
+          - mysql:8.0
+          - mysql:9.0
+          - mariadb:10.5
+          - mariadb:10.6
+          - mariadb:10.11
+          - mariadb:11.4
 
     services:
       database:
@@ -40,7 +34,7 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: hunter2
         ports:
-        - 3306:3306
+          - 3306:3306
         options: --tmpfs /var/lib/mysql
 
     env:
@@ -49,47 +43,48 @@ jobs:
       DB_PASSWORD: hunter2
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-        allow-prereleases: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
 
-    - name: Install uv
-      uses: astral-sh/setup-uv@v6
-      with:
-        enable-cache: true
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
-    - name: Install dependencies
-      run: uv pip install --system tox tox-uv
+      - name: Install dependencies
+        run: uv pip install --system tox tox-uv
 
-    - name: Install percona-toolkit
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y percona-toolkit
+      - name: Install percona-toolkit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y percona-toolkit
 
-    - name: Run tox targets for ${{ matrix.python-version }}
-      run: tox run -f py$(echo ${{ matrix.python-version }} | tr -d .)
+      - name: Run tox targets for ${{ matrix.python-version }}
+        run: tox run -f py$(echo ${{ matrix.python-version }} | tr -d .)
 
-    - name: Format database identifier
-      run: |
-        DB=${{ matrix.database }}
-        echo "db_id=${DB//:/-}"
-        echo "db_id=${DB//:/-}" >> "$GITHUB_OUTPUT"
-      id: format_db_id
+      - name: Format database identifier
+        run: |
+          DB=${{ matrix.database }}
+          echo "db_id=${DB//:/-}"
+          echo "db_id=${DB//:/-}" >> "$GITHUB_OUTPUT"
+        id: format_db_id
 
-    - name: Upload coverage data
-      uses: actions/upload-artifact@v4
-      with:
-        name: coverage-data-${{ matrix.python-version }}-${{ steps.format_db_id.outputs.db_id }}
-        path: '${{ github.workspace }}/.coverage.*'
-        include-hidden-files: true
-        if-no-files-found: error
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data-${{ matrix.python-version }}-${{ 
+            steps.format_db_id.outputs.db_id }}
+          path: '${{ github.workspace }}/.coverage.*'
+          include-hidden-files: true
+          if-no-files-found: error
 
   coverage:
     name: Coverage
-    runs-on: ubuntu-24.04
+    runs-on: puzl-ubuntu-24.04
     needs: tests
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +124,7 @@ jobs:
   release:
     needs: [coverage]
     if: success() && startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-24.04
+    runs-on: puzl-ubuntu-24.04
     environment: release
 
     permissions:
